@@ -30,13 +30,25 @@ Before we break down the technical implementation of unzippopotamus, there are s
 
 To put this into more human-readable terms, we can say that a zip contains two major sections: files and the central directory. The files section is a series of sandwiches, consisting of a local file header, the file data itself, and (sometimes) a data descriptor. The local file header generally contains the metadata necessary to understand how to unzip this file, with information like the file name and the compression method. The file data is just a series of raw bytes where the actual file that is in the zip is encoded.
 
-The central directory, the other major section of a zip file, comes after all the file-sandwiches. It is a directory of all the contents of the zip, as well as important metadata about those files. Importantly, it's considered the authoritative source of that information, whereas the local file headers and data descriptors above are less-so.
+<p align="center">
+  <img src="https://user-images.githubusercontent.com/740503/236066418-6bae808c-fc14-41b6-85f5-0f551f905b24.png" width="50%" />
+</p>
+
+The central directory, the other major section of a zip file, comes after all the file-sandwiches. It is a directory of all the contents of the zip, as well as important metadata about those files - you can think of it like a menu. Importantly, it's considered the authoritative source of that information, whereas the local file headers and data descriptors above are less-so.
+
+<p align="center">
+  <img src="https://user-images.githubusercontent.com/740503/236066699-5f31df19-2fa3-4e3b-a3e2-77550519a734.png" width="40%" />
+</p>
 
 Across different zip formats and styles the structure can be modified somewhat, and different flags can mean different sections are present or not present in the zip file. However, they all share this same general structure. For a deeper dive, you can read more about the zip file specification here: [libzip zip file specification](https://libzip.org/specifications/appnote_iz.txt)
 
 ## The Problem with Unzip Streaming
 
-Because the central directory is the authoritative source of information about how to unzip a zip file, it is considered to be nessisary info for unzipping the file. However, because it's at the end of the file, and we are streaming from front to back, this poses an issue. Many libraries solve this by either A) not providing a streaming interface or B) storing whole files to memory or disk. However, there are many situations in which these limitations might not be acceptable (take an AWS lambda, for example, with limited memory/disk). For these situations, we have to step *slightly outside* the confines of the zip file spec and use the local file headers that precede each file instead of the central directory. That is the approach that unzippopotamus takes.
+Because the central directory is the authoritative source of information about how to unzip a zip file, it is considered to be nessisary info for unzipping the file. However, because it's at the end of the file, and we are streaming from front to back, this poses an issue. Many libraries solve this by either A) not providing a streaming interface or B) storing whole files to memory or disk. However, there are many situations in which these limitations might not be acceptable (take an AWS lambda, for example, with limited memory/disk). For these situations, we have to step *slightly outside* the confines of the zip file spec and use the local file headers that precede each file instead of the central directory - we have to go "off menu" so-to-speak.
+
+<p align="center">
+  <img src="https://user-images.githubusercontent.com/740503/236066841-e4688a1e-aa07-4f62-8d77-7947825a71b9.gif" width="40%" />
+</p>
 
 However, this trade-off is not without its drawbacks. In fact, if you can at all avoid needing to unzip file streams without using memory or disk then you should absolutely not use unzippopotamus, and instead use another library (I recommend `yauzl`).
 
